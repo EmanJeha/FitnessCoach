@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Fitness Coach · MIS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0B0F14; --panel: #141B24; --line: #243040; --ink: #E8EEF5; --muted: #8A99AD; --lime: #C6FF3D; --orange: #FF7A1A; --red: #FF4D5E; --cyan: #2EE6D6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); }
+  .disp { font-family: Oswald, Impact, "Arial Narrow", sans-serif; letter-spacing: .5px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 24px; background: linear-gradient(90deg, #0B0F14, #1A2430 60%, #2A1A0E); border-bottom: 3px solid var(--lime); }
+  header h1 { margin: 0; font-size: 30px; text-transform: uppercase; } header h1 span { color: var(--lime); }
+  header .tag { color: var(--muted); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(300px, 1fr) 400px; gap: 20px; padding: 20px; max-width: 1400px; margin: auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; padding: 12px; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 20px; text-transform: uppercase; color: var(--ink); }
+  .muted { color: var(--muted); font-size: 14px; }
+  /* stage */
+  .stage { position: relative; background: #000; border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; border: 1px solid var(--line); }
+  #canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  video { display: none; }
+  .hud { position: absolute; pointer-events: none; }
+  .ring { top: 14px; left: 14px; width: 132px; height: 132px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .num { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1; }
+  .ring .num b { font-size: 50px; color: #fff; display: block; } .ring .num small { font-size: 14px; color: var(--muted); font-weight: 700; }
+  .badge { top: 14px; right: 74px; background: rgba(11,15,20,.8); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; text-align: right; }
+  .badge b { font-size: 22px; color: var(--lime); display: block; } .badge span { font-size: 13px; color: var(--muted); font-weight: 700; }
+  .gauge { top: 14px; right: 14px; bottom: 70px; width: 44px; background: rgba(11,15,20,.8); border: 1px solid var(--line); border-radius: 12px; }
+  .gauge .bar { position: absolute; left: 12px; right: 12px; top: 26px; bottom: 26px; background: #243040; border-radius: 999px; overflow: hidden; }
+  .gauge .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--lime), var(--cyan)); border-radius: 999px; transition: height .08s; }
+  .gauge .mk { position: absolute; left: 4px; right: 4px; height: 3px; background: var(--orange); }
+  .gauge .lab { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .phase { left: 14px; bottom: 14px; background: rgba(11,15,20,.85); border-radius: 999px; padding: 8px 16px; font-weight: 800; font-size: 15px; border: 1px solid var(--line); }
+  .toast { left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--lime); color: #0B0F14; border-radius: 999px; padding: 10px 20px; font-weight: 800; font-size: 18px; opacity: 0; transition: opacity .25s; white-space: nowrap; }
+  .toast.show { opacity: 1; } .toast.bad { background: var(--orange); } .toast.err { background: var(--red); color: #fff; }
+  .overlay { inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,15,20,.72); padding: 20px; }
+  .overlay h2 { font-size: 46px; margin: 0; text-transform: uppercase; color: var(--lime); } .overlay p { color: var(--ink); font-size: 17px; max-width: 460px; margin: 8px auto 0; }
+  .overlay .big { font-size: 110px; color: #fff; line-height: 1; }
+  .hidden { display: none !important; }
+  /* controls */
+  .ctrl { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button { font: inherit; font-weight: 800; padding: 12px 20px; border: 0; border-radius: 999px; background: var(--lime); color: #0B0F14; cursor: pointer; text-transform: uppercase; letter-spacing: .3px; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button.org { background: var(--orange); color: #fff; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+  select, input[type=number] { font: inherit; background: #0F151D; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  input[type=number] { width: 76px; }
+  label.f { font-weight: 700; font-size: 14px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .grid2 > div { display: flex; flex-direction: column; gap: 4px; }
+  #status { margin-top: 10px; color: var(--muted); font-weight: 600; }
+  #status.err { color: var(--red); font-weight: 800; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat { background: #0F151D; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 28px; color: #fff; } .stat span { font-size: 12px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+  .form { display: flex; gap: 10px; }
+  .fcard { flex: 1; border-radius: 14px; padding: 10px 12px; background: #0F151D; border: 1px solid var(--line); }
+  .fcard b { display: block; font-size: 16px; } .fcard span { font-size: 13px; color: var(--muted); }
+  .fcard.good { border-color: var(--lime); } .fcard.good b { color: var(--lime); }
+  .fcard.warn { border-color: var(--orange); } .fcard.warn b { color: var(--orange); }
+  .angles { display: flex; gap: 16px; margin-top: 10px; font-weight: 700; color: var(--muted); flex-wrap: wrap; } .angles b { color: #fff; }
+  .hist { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; }
+  .chip { min-width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 14px; background: #0F151D; border: 2px solid var(--line); }
+  .chip.g { border-color: var(--lime); color: var(--lime); } .chip.w { border-color: var(--orange); color: var(--orange); }
+  ul.tips { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; } ul.tips li { margin: 4px 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><h1 class="disp">⚡ AI Fitness <span>Coach</span></h1><span class="tag">Squat counter · computer vision · MIS ICT</span></header>
+
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas" width="640" height="480"></canvas>
+      <div class="hud ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="rgba(11,15,20,.8)" stroke="#243040" stroke-width="10"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="#C6FF3D" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+        <div class="num disp"><div><b id="reps">0</b><small id="repsOf">/ 10 REPS</small></div></div></div>
+      <div class="hud badge disp"><b id="setLbl">SET 1/3</b><span id="timer">00:00</span></div>
+      <div class="hud gauge" title="Knee angle"><span class="lab" style="top:6px">180°</span><div class="bar"><div class="fill" id="gFill" style="height:0"></div><div class="mk" id="mkUp"></div><div class="mk" id="mkDown"></div></div><span class="lab" style="bottom:6px">60°</span></div>
+      <div class="hud phase" id="phase">⏸ Not started</div>
+      <div class="hud toast" id="toast"></div>
+      <div class="hud overlay" id="ovl"><div><h2 class="disp" id="ovlH">Ready to train?</h2><p id="ovlP">Press <b>START</b>, allow the camera, and stand 2–3 m away so your whole body (head to feet) is in the picture. Side-on or facing the camera both work.</p></div></div>
+    </div>
+    <div class="ctrl">
+      <button id="startBtn">▶ Start</button>
+      <button class="ghost" id="pauseBtn" disabled>⏸ Pause</button>
+      <button class="ghost" id="resetBtn">⟲ Reset</button>
+      <label class="f">Camera</label>
+      <select id="camSel"><option value="user">🤳 Front (selfie)</option><option value="environment">📷 Back camera</option></select>
+      <button class="ghost" id="flipBtn" title="Switch camera">🔄</button>
+    </div>
+    <p id="status">Loading…</p>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2 class="disp">🏋️ Workout</h2>
+      <div class="grid2">
+        <div><label class="f">Level</label><select id="level"><option value="easy">Beginner (half squat)</option><option value="std" selected>Standard (parallel)</option><option value="deep">Deep squat</option></select></div>
+        <div><label class="f">Reps per set</label><input type="number" id="target" value="10" min="1" max="100"></div>
+        <div><label class="f">Sets</label><input type="number" id="sets" value="3" min="1" max="10"></div>
+        <div><label class="f">Rest between sets (s)</label><input type="number" id="rest" value="30" min="5" max="300"></div>
+      </div>
+      <div class="ctrl" style="margin-top:10px"><label class="f"><input type="checkbox" id="voice" checked> Voice coach</label><label class="f"><input type="checkbox" id="skel" checked> Show skeleton</label></div>
+    </div>
+    <div class="card">
+      <h2 class="disp">🎯 Form check</h2>
+      <div class="form"><div class="fcard" id="depthCard"><b>Depth</b><span>Waiting for a squat…</span></div><div class="fcard" id="backCard"><b>Back</b><span>Waiting for a squat…</span></div></div>
+      <div class="angles"><span>Knee <b id="aKnee">–</b></span><span>Back <b id="aBack">–</b></span><span>Hip height <b id="aHip">–</b></span></div>
+    </div>
+    <div class="card">
+      <h2 class="disp">📊 Session</h2>
+      <div class="stats">
+        <div class="stat"><span>Total reps</span><b id="sTotal">0</b></div>
+        <div class="stat"><span>Good form</span><b id="sGood">–</b></div>
+        <div class="stat"><span>Best streak</span><b id="sStreak">0</b></div>
+        <div class="stat"><span>Avg rep time</span><b id="sAvg">–</b></div>
+      </div>
+      <h2 class="disp" style="margin-top:14px;font-size:16px">Rep history</h2>
+      <div class="hist" id="hist"><span class="muted">Green = good form · orange = check the feedback</span></div>
+    </div>
+    <div class="card">
+      <h2 class="disp">💡 Tips for accurate counting</h2>
+      <ul class="tips">
+        <li>Whole body in view, <b>including your feet</b>. The coach pauses counting when it cannot see your legs.</li>
+        <li>Good light, plain background, only <b>one person</b> in the picture.</li>
+        <li>Phone: use the <b>back camera</b>, lean the phone against a wall at hip height.</li>
+        <li>Stand still for a second before the first rep so the coach learns your standing height.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+// Runs first, as a plain script, so problems are always shown.
+window.APP_FAIL = (t) => { const s = document.getElementById("status"); s.textContent = "⚠️ " + t; s.className = "err"; };
+window.addEventListener("DOMContentLoaded", () => {
+  if (location.protocol === "file:") { APP_FAIL("Do not open this file by double-clicking. Open the GitHub Pages link instead (https://…github.io/…)."); return; }
+  if (!window.isSecureContext) { APP_FAIL("The camera needs an https:// link. Open the GitHub Pages link."); return; }
+  document.getElementById("status").textContent = "Press START. The AI model loads the first time (10–20 s).";
+  setTimeout(() => { if (!window.APP_READY && !/⚠️/.test(document.getElementById("status").textContent)) APP_FAIL("The app did not start. Make sure ALL files were uploaded: index.html, vision_bundle.mjs, pose_landmarker_lite.task and the 4 vision_wasm files."); }, 8000);
+});
+</script>
+
+<script>
+// ===== REP COUNTER: a robust state machine (plain JavaScript, no AI here) =====
+// Input every frame: { t (s), ok (legs visible?), knee (deg), hip (standing-height ratio), back (deg) }
+// Why it does not "hallucinate":
+//  1. median of the last 5 frames kills one-frame glitches, then smoothing (EMA) removes jitter
+//      2. hysteresis: DOWN below one angle, UP above another
+//  3. a change must last several frames  4. the hips must really drop (not only a bent knee)
+//  5. a rep must take a minimum time     6. no counting while the legs are not visible
+const LEVELS = {                       // down = knee angle to enter the squat, good = knee angle for "good depth"
+  easy: { down: 130, up: 155, good: 115, drop: 0.10 },
+  std:  { down: 115, up: 158, good: 100, drop: 0.14 },
+  deep: { down: 100, up: 160, good: 85,  drop: 0.20 }
+};
+class RepCounter {
+  constructor(level = "std") { this.setLevel(level); this.reset(); }
+  setLevel(level) { this.cfg = LEVELS[level] || LEVELS.std; }
+  reset() { this.phase = "up"; this.sm = null; this.nDown = 0; this.nUp = 0; this.tDown = 0; this.lastRep = -1e9; this.lost = null; this.stand = null; this.min = null; this.buf = { knee: [], hip: [], back: [] }; }
+  update(f) {
+    const c = this.cfg, A = 0.45;
+    if (!f.ok) {                                         // legs not visible: freeze, and cancel a squat after 1 s
+      if (this.lost === null) this.lost = f.t;
+      this.nDown = this.nUp = 0;
+      if (this.phase === "down" && f.t - this.lost > 1.0) { this.phase = "up"; return { ev: "cancel" }; }
+      return { ev: "lost" };
+    }
+    this.lost = null;
+    const med = {};
+    for (const k of ["knee", "hip", "back"]) { const b = this.buf[k]; b.push(f[k]); if (b.length > 5) b.shift(); med[k] = [...b].sort((x, y) => x - y)[b.length >> 1]; }
+    if (!this.sm) this.sm = med;
+    else for (const k of ["knee", "hip", "back"]) this.sm[k] += A * (med[k] - this.sm[k]);
+    const s = this.sm;
+    // learn the standing hip height while standing tall (slowly, so one bad frame cannot change it)
+    if (this.phase === "up" && s.knee > c.up) this.stand = this.stand === null ? s.hip : Math.max(this.stand * 0.995, this.stand + 0.1 * (s.hip - this.stand));
+    const stand = this.stand ?? 0.95, drop = stand - s.hip;
+    if (this.phase === "up") {
+      const goingDown = (s.knee < c.down && drop > c.drop * 0.6) || drop > c.drop * 2.6;
+      this.nDown = goingDown ? this.nDown + 1 : 0;
+      if (this.nDown >= 3) { this.phase = "down"; this.tDown = f.t; this.nUp = 0; this.min = { knee: s.knee, back: s.back, drop }; return { ev: "down" }; }
+    } else {
+      this.min.knee = Math.min(this.min.knee, s.knee); this.min.back = Math.min(this.min.back, s.back); this.min.drop = Math.max(this.min.drop, drop);
+      const back = s.knee > c.up && drop < c.drop * 0.6;
+      this.nUp = back ? this.nUp + 1 : 0;
+      if (this.nUp >= 3) {
+        this.phase = "up"; this.nDown = 0;
+        const dur = f.t - this.tDown;
+        if (dur < 0.3 || f.t - this.lastRep < 0.8) return { ev: "tooFast" };   // a twitch, not a squat
+        this.lastRep = f.t;
+        return { ev: "rep", knee: Math.round(this.min.knee), back: Math.round(this.min.back), dur, goodDepth: this.min.knee <= c.good, deep: this.min.drop };
+      }
+    }
+    return { ev: "none" };
+  }
+}
+</script>
+
+<script type="module">
+// ===== PART 1: Load the AI pose model (MediaPipe Pose Landmarker, 33 body points) =====
+let PoseLandmarker, FilesetResolver, DrawingUtils;
+try {
+  ({ PoseLandmarker, FilesetResolver, DrawingUtils } = await import("./vision_bundle.mjs"));
+} catch (e) {
+  window.APP_FAIL("The file vision_bundle.mjs did not load. Check it was uploaded next to index.html (not inside another folder).");
+  throw e;
+}
+window.APP_READY = true;
+
+const $ = (id) => document.getElementById(id);
+const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+const draw = new DrawingUtils(ctx);
+const MIN_BACK = 50;      // back angle from the floor; below this = leaning too far forward
+const counter = new RepCounter($("level").value);
+
+let landmarker = null, stream = null, running = false, paused = false, lastVideoTime = -1;
+let W = { set: 1, reps: 0, total: 0, good: 0, streak: 0, best: 0, durs: [], t0: 0, resting: false, restEnd: 0, done: false };
+
+const LOCAL_MODEL = "./pose_landmarker_lite.task";
+const GOOGLE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const tryCreate = (vision, modelPath, delegate) => PoseLandmarker.createFromOptions(vision, {
+  baseOptions: { modelAssetPath: modelPath, delegate }, runningMode: "VIDEO", numPoses: 1,
+  minPoseDetectionConfidence: 0.6, minPosePresenceConfidence: 0.6, minTrackingConfidence: 0.6 });
+async function loadModel() {
+  status("Loading the AI model… (first time can take 10–20 seconds)");
+  const vision = await FilesetResolver.forVisionTasks(".");
+  const local = await fetch(LOCAL_MODEL, { method: "HEAD" }).then((r) => r.ok).catch(() => false);
+  const model = local ? LOCAL_MODEL : GOOGLE_MODEL;
+  try { landmarker = await tryCreate(vision, model, "GPU"); }
+  catch (e) {
+    try { landmarker = await tryCreate(vision, model, "CPU"); }
+    catch (e2) { throw new Error(local ? "The model file could not be opened. Re-upload pose_landmarker_lite.task." : "Could not download the AI model. Upload pose_landmarker_lite.task next to index.html."); }
+  }
+}
+function status(t, err = false) { $("status").textContent = (err ? "⚠️ " : "") + t; $("status").className = err ? "err" : ""; }
+
+// ===== PART 2: Camera (front or back) =====
+const isFront = () => $("camSel").value === "user" || (stream && stream.getVideoTracks()[0]?.getSettings().facingMode === "user");
+async function openCamera() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  const v = $("camSel").value;
+  const want = v === "user" || v === "environment" ? { facingMode: { ideal: v } } : { deviceId: { exact: v } };
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+  catch (e) {
+    const m = { NotAllowedError: "Camera blocked. Click the camera icon in the address bar, choose Allow, then reload.", NotFoundError: "No camera was found.", NotReadableError: "The camera is being used by another app (Teams, Zoom…). Close it and try again.", OverconstrainedError: "That camera is not available on this device. Choose another camera." };
+    throw new Error(m[e.name] || e.message);
+  }
+  video.srcObject = stream; await video.play();
+  canvas.width = video.videoWidth || 640; canvas.height = video.videoHeight || 480;
+  $("stage").style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+  lastVideoTime = -1; counter.reset(); listCameras();
+}
+async function listCameras() {        // add every camera of this device (labels appear after permission)
+  try {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+    const sel = $("camSel"), cur = sel.value;
+    sel.querySelectorAll("option[data-dev]").forEach((o) => o.remove());
+    if (cams.length > 1) cams.forEach((c, i) => { const o = document.createElement("option"); o.value = c.deviceId; o.dataset.dev = 1; o.textContent = "🎥 " + (c.label || `Camera ${i + 1}`); sel.appendChild(o); });
+    sel.value = cur;
+  } catch (e) {}
+}
+$("camSel").onchange = () => { if (running) openCamera().catch((e) => status(e.message, true)); };
+$("flipBtn").onclick = () => { const s = $("camSel"); s.value = s.value === "user" ? "environment" : "user"; s.onchange(); };
+
+// ===== PART 3: Maths =====
+// 3D angle at point b (a-b-c), using MediaPipe "world" landmarks (metres) so it works from the side AND from the front
+function angle3(a, b, c) {
+  const u = [a.x - b.x, a.y - b.y, a.z - b.z], v = [c.x - b.x, c.y - b.y, c.z - b.z];
+  const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2], n = Math.hypot(...u) * Math.hypot(...v);
+  return n ? Math.acos(Math.max(-1, Math.min(1, d / n))) * 180 / Math.PI : 180;
+}
+const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+// back angle = torso from the floor (90° = upright). y points down in MediaPipe.
+function backAngle(s, h) { return Math.atan2(Math.abs(s.y - h.y), Math.hypot(s.x - h.x, s.z - h.z)) * 180 / Math.PI; }
+
+function measure(p2, p3) {
+  const vis = (i) => (p2[i].visibility ?? 0);
+  const sides = [[11, 23, 25, 27], [12, 24, 26, 28]].map(([s, h, k, a]) => ({ s, h, k, a, v: Math.min(vis(h), vis(k), vis(a)) }));
+  const ok = sides.filter((x) => x.v > 0.55);
+  if (!ok.length) return { ok: false };
+  // average both legs when both are clearly visible (less noise); otherwise the visible one
+  const use = ok.length === 2 && Math.abs(ok[0].v - ok[1].v) < 0.3 ? ok : [ok.sort((a, b) => b.v - a.v)[0]];
+  const avg = (fn) => use.reduce((t, x) => t + fn(x), 0) / use.length;
+  const knee = avg((x) => angle3(p3[x.h], p3[x.k], p3[x.a]));
+  // hip height = vertical hip-to-ankle distance ÷ leg length (≈ 0.95 standing, ≈ 0.5 deep squat)
+  const hip = avg((x) => (p3[x.a].y - p3[x.h].y) / (dist3(p3[x.h], p3[x.k]) + dist3(p3[x.k], p3[x.a])));
+  const back = avg((x) => backAngle(p3[x.s], p3[x.h]));
+  return { ok: true, knee, hip, back, side: use };
+}
+
+// ===== PART 4: Feedback =====
+function say(text) { if (!$("voice").checked || !("speechSynthesis" in window)) return; speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+let toastT = 0;
+function toast(t, cls = "") { const e = $("toast"); e.textContent = t; e.className = "hud toast show " + cls; clearTimeout(toastT); toastT = setTimeout(() => e.className = "hud toast", 1600); }
+function fcard(id, good, title, text) { const c = $(id); c.className = "fcard " + (good ? "good" : "warn"); c.innerHTML = `<b>${title}</b><span>${text}</span>`; }
+function overlay(h, p, big) { $("ovl").classList.toggle("hidden", !h); if (h) { $("ovlH").innerHTML = big !== undefined ? `<span class="big">${big}</span><br>${h}` : h; $("ovlP").innerHTML = p || ""; } }
+function updRing() {
+  const target = Math.max(1, +$("target").value), sets = Math.max(1, +$("sets").value);
+  $("reps").textContent = W.reps; $("repsOf").textContent = `/ ${target} REPS`; $("setLbl").textContent = `SET ${Math.min(W.set, sets)}/${sets}`;
+  $("ringArc").style.strokeDashoffset = 326.7 * (1 - Math.min(1, W.reps / target));
+  $("sTotal").textContent = W.total; $("sGood").textContent = W.total ? Math.round(100 * W.good / W.total) + " %" : "–";
+  $("sStreak").textContent = W.best; $("sAvg").textContent = W.durs.length ? (W.durs.reduce((a, b) => a + b, 0) / W.durs.length).toFixed(1) + " s" : "–";
+}
+function gaugeMarks() { const c = LEVELS[$("level").value], pos = (deg) => `${100 * (deg - 60) / 120}%`; $("mkUp").style.bottom = pos(c.up); $("mkDown").style.bottom = pos(c.down); }
+$("level").onchange = () => { counter.setLevel($("level").value); gaugeMarks(); };
+["target", "sets"].forEach((k) => $(k).onchange = updRing);
+
+function onRep(r) {
+  W.reps++; W.total++; W.durs.push(r.dur);
+  const goodBack = r.back >= MIN_BACK, good = r.goodDepth && goodBack;
+  if (good) { W.good++; W.streak++; W.best = Math.max(W.best, W.streak); } else W.streak = 0;
+  fcard("depthCard", r.goodDepth, r.goodDepth ? "Great depth ✔" : "Go a little lower", `Lowest knee angle ${r.knee}°`);
+  fcard("backCard", goodBack, goodBack ? "Back looks good ✔" : "Chest up!", `Back angle ${r.back}° (target ≥ ${MIN_BACK}°)`);
+  const chip = document.createElement("div"); chip.className = "chip " + (good ? "g" : "w"); chip.textContent = W.total; chip.title = `knee ${r.knee}°, back ${r.back}°, ${r.dur.toFixed(1)} s`;
+  const h = $("hist"); if (h.querySelector(".muted")) h.innerHTML = ""; h.appendChild(chip); h.scrollTop = 1e9;
+  toast(good ? `+1 ✔ ${W.reps}` : `+1 · ${!r.goodDepth ? "go lower" : "chest up"}`, good ? "" : "bad");
+  say(good ? `${W.reps}` : `${W.reps}. ${!r.goodDepth ? "Go lower" : "Chest up"}`);
+  updRing();
+  const target = Math.max(1, +$("target").value), sets = Math.max(1, +$("sets").value);
+  if (W.reps >= target) {
+    if (W.set >= sets) { W.done = true; overlay("Workout complete! 🏆", `${W.total} squats · ${W.total ? Math.round(100 * W.good / W.total) : 0} % good form · best streak ${W.best}. Press RESET for a new workout.`); say("Workout complete. Great job!"); }
+    else { W.resting = true; W.restEnd = performance.now() / 1000 + Math.max(5, +$("rest").value); say(`Set ${W.set} done. Rest.`); }
+  }
+}
+
+// ===== PART 5: Main loop: detect pose → measure → count → feedback =====
+function drawFrame() {
+  ctx.save();
+  if (isFront()) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }      // mirror only the selfie camera
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "rgba(11,15,20,.25)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
+function loop() {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  if (video.readyState < 2 || video.currentTime === lastVideoTime) return;   // only analyse NEW camera frames
+  lastVideoTime = video.currentTime;
+  const now = performance.now();
+  drawFrame();
+  const t = now / 1000;
+  $("timer").textContent = new Date(Math.max(0, (t - W.t0) * 1000)).toISOString().substr(14, 5);
+  if (paused || W.done) return;
+  if (W.resting) {
+    const left = Math.ceil(W.restEnd - t);
+    if (left > 0) { overlay("Rest", "Breathe. Next set starts automatically.", left); return; }
+    W.resting = false; W.set++; W.reps = 0; counter.reset(); updRing(); overlay(null); say(`Set ${W.set}. Go!`);
+  }
+  const res = landmarker.detectForVideo(video, now);
+  if (!res.landmarks.length) { $("phase").textContent = "🔍 No person found"; counter.update({ t, ok: false }); return; }
+  const p2 = res.landmarks[0], p3 = res.worldLandmarks[0];
+  if ($("skel").checked) {
+    ctx.save(); if (isFront()) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+    draw.drawConnectors(p2, PoseLandmarker.POSE_CONNECTIONS, { color: "#2EE6D6", lineWidth: 4 });
+    draw.drawLandmarks(p2, { color: "#C6FF3D", fillColor: "#0B0F14", radius: 4, lineWidth: 2 });
+    ctx.restore();
+  }
+  const m = measure(p2, p3);
+  if (!m.ok) { $("phase").textContent = "🦵 Step back: show your legs & feet"; counter.update({ t, ok: false }); return; }
+  $("aKnee").textContent = Math.round(m.knee) + "°"; $("aBack").textContent = Math.round(m.back) + "°"; $("aHip").textContent = Math.round(m.hip * 100) + " %";
+  $("gFill").style.height = Math.max(0, Math.min(100, 100 * (m.knee - 60) / 120)) + "%";
+  const r = counter.update({ t, ok: true, knee: m.knee, hip: m.hip, back: m.back });
+  $("phase").textContent = counter.phase === "down" ? "⬇ DOWN: now push up!" : "⬆ UP: squat down";
+  if (r.ev === "rep") onRep(r);
+}
+
+// ===== PART 6: Buttons =====
+$("startBtn").onclick = async () => {
+  try {
+    $("startBtn").disabled = true;
+    if (!landmarker) await loadModel();
+    await openCamera();
+    running = true; paused = false; if (!W.t0) W.t0 = performance.now() / 1000;
+    overlay(null); $("pauseBtn").disabled = false; $("startBtn").textContent = "▶ Running"; status("Camera on. Stand still for a second, then squat!");
+    say("Let's go! Squat down."); requestAnimationFrame(loop);
+  } catch (e) { status(e.message, true); $("startBtn").disabled = false; }
+};
+$("pauseBtn").onclick = () => { paused = !paused; $("pauseBtn").textContent = paused ? "▶ Resume" : "⏸ Pause"; overlay(paused ? "Paused" : null, paused ? "Press RESUME to continue." : ""); counter.reset(); };
+$("resetBtn").onclick = () => {
+  W = { set: 1, reps: 0, total: 0, good: 0, streak: 0, best: 0, durs: [], t0: performance.now() / 1000, resting: false, restEnd: 0, done: false };
+  counter.reset(); updRing(); $("hist").innerHTML = '<span class="muted">Green = good form · orange = check the feedback</span>';
+  ["depthCard", "backCard"].forEach((id) => { $(id).className = "fcard"; $(id).innerHTML = `<b>${id === "depthCard" ? "Depth" : "Back"}</b><span>Waiting for a squat…</span>`; });
+  overlay(running ? null : "Ready to train?", $("ovlP").innerHTML);
+};
+gaugeMarks(); updRing();
+</script>
+</body>
+</html>
